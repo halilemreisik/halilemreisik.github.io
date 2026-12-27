@@ -26,6 +26,8 @@ Ekranın sağına ya da soluna dokunarak, kaydırarak ya da ok tuşlarıyla gör
 | `gorunum` | `poster`, `radar`, `flap`, `tower`, `spotter` | `gorunum=radar` |
 | `dongu` | Görünümler arası otomatik geçiş, saniye | `dongu=45` |
 | `demo` | Canlı veri yerine örnek trafik | `demo=1` |
+| `pin` | Yer adını konum iğnesiyle, adres gibi gösterir | `pin=1` |
+| `cerceve` | Başka bir sayfanın içinde ekran olarak çalışır: kendi düğmelerini gizler, görünümü dış sayfadan alır | `cerceve=1` |
 
 ## Veri
 

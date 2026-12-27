@@ -14,7 +14,10 @@ html,body{height:100%;margin:0}
 body{background:var(--navy);color:var(--text);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 body[data-view="flap"]{background:#101216}
 #stage{position:fixed;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden}
-.view{position:absolute;inset:0;overflow:hidden}
+.view{position:absolute;inset:0;overflow:hidden;animation:viewIn .45s ease-out}
+@keyframes viewIn{from{opacity:0;transform:scale(1.012)}}
+.pin{width:1.25em;height:1.25em;vertical-align:-.28em;margin-right:.55em}
+body.embed #dots,body.embed #gear,body.embed #hint{display:none}
 i{font-style:normal}
 
 /* shared chrome */
@@ -191,4 +194,4 @@ i{font-style:normal}
 #set-results button{justify-self:stretch;text-align:left;background:rgba(255,255,255,.07);color:var(--text);font-weight:500;height:40px}
 #settings .fine{font-size:11px;opacity:.8}
 
-@media (prefers-reduced-motion:reduce){.p-plane,.clouds,.r-sweep,.dot.live,.tile .f{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.p-plane,.clouds,.r-sweep,.dot.live,.tile .f,.view{animation:none!important}}

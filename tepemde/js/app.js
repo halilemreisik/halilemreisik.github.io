@@ -1,6 +1,6 @@
 // App shell: configuration, view switching, refresh loop and the settings sheet.
 import { Feed } from './data.js';
-import { VIEWS } from './views.js';
+import { VIEWS, summarize } from './views.js';
 
 const LS_CFG = 'tepemde.cfg.v1';
 const LS_SEEN = 'tepemde.seen.v1';
@@ -27,6 +27,10 @@ function loadConfig() {
   if (num('dongu') != null) cfg.cycle = num('dongu');
   if (q.get('gorunum')) cfg.view = q.get('gorunum');
   if (q.has('demo')) cfg.demo = q.get('demo') !== '0';
+  // Address-bar only, never stored: "cerceve" runs the app as the screen inside another page,
+  // "pin" marks the place name as an address.
+  cfg.embed = q.has('cerceve') && window.parent !== window;
+  cfg.pin = q.has('pin');
   cfg.lat = Math.max(-85, Math.min(85, cfg.lat));
   cfg.lon = Math.max(-180, Math.min(180, cfg.lon));
   cfg.radiusKm = Math.max(5, Math.min(400, cfg.radiusKm));
@@ -37,8 +41,10 @@ function loadConfig() {
 
 const cfg = loadConfig();
 const saveConfig = () => {
+  if (cfg.embed) return; // a framed screen must not overwrite the standalone app's settings
   try {
-    localStorage.setItem(LS_CFG, JSON.stringify(cfg));
+    const { embed, pin, ...keep } = cfg;
+    localStorage.setItem(LS_CFG, JSON.stringify(keep));
   } catch {
     /* private mode: settings last for this visit only */
   }
@@ -93,10 +99,20 @@ function chrome() {
   for (const c of viewEl.querySelectorAll('.clock')) c.textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 }
 
+// Tell the embedding page what is on screen so it can label its own controls.
+function tell() {
+  if (!cfg.embed) return;
+  window.parent.postMessage(
+    { type: 'tepemde:state', view: current.id, mode: state.mode, source: state.source, count: state.airborne.length, primary: summarize(state.primary) },
+    location.origin
+  );
+}
+
 function paint() {
   if (state.primary) noteSeen(state.primary);
   current.update(viewEl, state, ctx);
   chrome();
+  tell();
 }
 
 function show(view) {
@@ -105,6 +121,9 @@ function show(view) {
   saveConfig();
   document.body.dataset.view = view.id;
   viewEl.className = `view v-${view.id}`;
+  viewEl.style.animation = 'none';
+  void viewEl.offsetWidth; // restart the fade for every switch
+  viewEl.style.animation = '';
   viewEl.removeAttribute('data-sky');
   viewEl.innerHTML = view.shell(ctx);
   $('#dots').innerHTML = VIEWS.map((v) => `<button type="button" data-view="${v.id}" class="${v === view ? 'on' : ''}" aria-label="${v.name}"></button>`).join('');
@@ -177,6 +196,15 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 's' || e.key === 'S') openSettings();
   else if (e.key === 'Escape') closeSettings();
+});
+
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'tepemde:view') return;
+  const v = VIEWS.find((x) => x.id === e.data.view);
+  if (v && v !== current) {
+    show(v);
+    armCycle();
+  }
 });
 
 // ---------- settings ----------
@@ -279,6 +307,7 @@ form.addEventListener('submit', (e) => {
 });
 
 // ---------- go ----------
+document.body.classList.toggle('embed', cfg.embed);
 show(current);
 armLoop();
 armCycle();

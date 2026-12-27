@@ -30,8 +30,14 @@ const icon = (a) => (a.airline && a.airline.icon ? `<img class="al-icon" src="${
 const airlineName = (a) => (a.airline ? a.airline.name : 'Özel uçuş');
 const routeText = (a) => (a.route ? `${up(a.route.o.city)} <i>→</i> ${up(a.route.d.city)}` : '');
 
-function bar(title) {
-  return `<header class="bar"><span class="bar-l">${esc(title)}</span><span class="bar-r"><i class="dot"></i><span class="status">…</span><span class="clock"></span></span></header>`;
+const PIN = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.4 7.5 13.5 7.5 13.5s7.5-8.1 7.5-13.5A7.5 7.5 0 0 0 12 1.5z" fill="#ff4d4f"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>';
+// The place name as shown in the top bar; with the pin option it is marked as an address.
+const place = (ctx) => (ctx.cfg.pin ? PIN : '') + esc(up(ctx.cfg.label));
+const sky = (ctx) => (ctx.cfg.pin ? place(ctx) : `${place(ctx)} SEMALARI`);
+
+// titleHtml must already be escaped.
+function bar(titleHtml) {
+  return `<header class="bar"><span class="bar-l">${titleHtml}</span><span class="bar-r"><i class="dot"></i><span class="status">…</span><span class="clock"></span></span></header>`;
 }
 
 function empty(ctx) {
@@ -70,7 +76,7 @@ const poster = {
         <path class="h2" d="M0,180 C140,150 300,176 440,156 C620,132 760,178 930,150 C1060,130 1180,160 1280,140 L1280,220 L0,220 Z"/>
       </svg>
     </div>
-    ${bar(`${up(ctx.cfg.label)} SEMALARI`)}
+    ${bar(sky(ctx))}
     <div class="p-plane"></div>
     <div class="p-info"></div>
     <div class="p-compass"></div>`,
@@ -112,7 +118,7 @@ const radar = {
   id: 'radar',
   name: 'Radar',
   shell: (ctx) => `
-    ${bar(`RADAR · ${up(ctx.cfg.label)}`)}
+    ${bar(`RADAR · ${place(ctx)}`)}
     <div class="r-scope">
       <div class="r-sweep"></div>
       <svg viewBox="-360 -360 720 720">
@@ -236,7 +242,7 @@ const flap = {
   name: 'Split-Flap',
   shell: (ctx) => {
     flapPrev = {}; // every visit starts with a full cascade from blank tiles
-    return `${bar(`${up(ctx.cfg.label)} SEMALARI`)}<div class="f-body"></div>`;
+    return `${bar(sky(ctx))}<div class="f-body"></div>`;
   },
   update(root, st, ctx) {
     const a = st.primary;
@@ -273,7 +279,7 @@ const flap = {
 const tower = {
   id: 'tower',
   name: 'Kule',
-  shell: (ctx) => `${bar(`KULE · ${up(ctx.cfg.label)}`)}<div class="t-rows"></div><footer class="t-foot"></footer>`,
+  shell: (ctx) => `${bar(`KULE · ${place(ctx)}`)}<div class="t-rows"></div><footer class="t-foot"></footer>`,
   update(root, st, ctx) {
     const list = st.aircraft;
     setHTML(
@@ -302,7 +308,7 @@ const tower = {
 const spotter = {
   id: 'spotter',
   name: 'Spotter',
-  shell: (ctx) => `${bar(`SPOTTER KARTI · ${up(ctx.cfg.label)}`)}<div class="s-card"></div>`,
+  shell: (ctx) => `${bar(`SPOTTER KARTI · ${place(ctx)}`)}<div class="s-card"></div>`,
   update(root, st, ctx) {
     const a = st.primary;
     const card = root.querySelector('.s-card');
@@ -331,3 +337,20 @@ const spotter = {
 };
 
 export const VIEWS = [poster, radar, flap, tower, spotter];
+
+// Plain-text summary of one aircraft, for a page that embeds the frame and wants to caption it.
+export function summarize(a) {
+  if (!a) return null;
+  return {
+    flight: a.flight,
+    airline: airlineName(a),
+    icon: (a.airline && a.airline.icon) || '',
+    type: a.info.name,
+    route: a.route ? `${a.route.o.city} → ${a.route.d.city}` : '',
+    codes: a.route ? `${a.route.o.iata} → ${a.route.d.iata}` : '',
+    altitude: metres(a),
+    phase: `${PHASE[a.phase]} ${ARROW[a.phase]}`,
+    speed: speed(a),
+    distance: `${km(a.distKm)} ${compass(a.bearing)}`,
+  };
+}
