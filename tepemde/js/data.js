@@ -105,7 +105,13 @@ function fromOpenSky(d) {
 const nm = (cfg) => Math.min(250, Math.max(1, Math.ceil(cfg.radiusKm / KT)));
 const fix = (n) => Number(n).toFixed(4);
 
+// The bridge is a small edge function (see proxy/) that fetches the same community APIs server-side.
+// Browsers reach it even when the APIs themselves refuse cross-origin requests; the direct sources
+// stay in the list as a fallback.
+const BRIDGE = 'https://tepemde-kopru.netlify.app/api';
+
 export const SOURCES = [
+  { id: 'köprü', bridge: true, url: (c) => `${BRIDGE}/point?lat=${Number(c.lat).toFixed(3)}&lon=${Number(c.lon).toFixed(3)}&nm=${nm(c)}`, parse: fromV2 },
   { id: 'adsb.lol', url: (c) => `https://api.adsb.lol/v2/point/${fix(c.lat)}/${fix(c.lon)}/${nm(c)}`, parse: fromV2 },
   { id: 'airplanes.live', url: (c) => `https://api.airplanes.live/v2/point/${fix(c.lat)}/${fix(c.lon)}/${nm(c)}`, parse: fromV2 },
   { id: 'adsb.fi', url: (c) => `https://opendata.adsb.fi/api/v3/lat/${fix(c.lat)}/lon/${fix(c.lon)}/dist/${nm(c)}`, parse: fromV2 },
@@ -120,7 +126,7 @@ export const SOURCES = [
   },
 ];
 
-async function getJson(url, ms = 8000) {
+async function getJsonVia(url, ms = 8000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -130,9 +136,21 @@ async function getJson(url, ms = 8000) {
       err.status = res.status;
       throw err;
     }
-    return await res.json();
+    return { data: await res.json(), via: res.headers.get('x-tepemde-source') || '' };
   } finally {
     clearTimeout(timer);
+  }
+}
+const getJson = async (url, ms) => (await getJsonVia(url, ms)).data;
+
+// adsbdb lookups go through the bridge first; a definite "unknown" (404) is final, anything else
+// falls back to asking adsbdb directly.
+async function adsbdb(kind, id) {
+  try {
+    return await getJson(`${BRIDGE}/${kind}/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e.status === 404 || e.status === 400) throw e;
+    return getJson(`https://api.adsbdb.com/v0/${kind}/${encodeURIComponent(id)}`);
   }
 }
 
@@ -217,7 +235,7 @@ const airport = (a) =>
 function lookupRoute(callsign) {
   enqueue('r:' + callsign, async () => {
     try {
-      const d = await getJson(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
+      const d = await adsbdb('callsign', callsign);
       const fr = d && d.response && d.response.flightroute;
       const o = airport(fr && fr.origin);
       const dst = airport(fr && fr.destination);
@@ -232,7 +250,7 @@ function lookupRoute(callsign) {
 function lookupAirframe(hex) {
   enqueue('a:' + hex, async () => {
     try {
-      const d = await getJson(`https://api.adsbdb.com/v0/aircraft/${encodeURIComponent(hex)}`);
+      const d = await adsbdb('aircraft', hex);
       const a = d && d.response && d.response.aircraft;
       airframes.set(hex, a ? { reg: a.registration || '', type: a.icao_type || '', desc: [a.manufacturer, a.type].filter(Boolean).join(' '), owner: a.registered_owner || '' } : null);
     } catch (e) {
@@ -251,7 +269,8 @@ function phaseOf(a) {
 }
 
 function flightLabel(a) {
-  if (a.route && a.route.flight) return a.route.flight;
+  // adsbdb sometimes returns a bare number here when it lacks the airline's IATA code
+  if (a.route && /^[A-Z0-9]{2}\d/.test(a.route.flight || '') && !/^\d+$/.test(a.route.flight)) return a.route.flight;
   const m = /^([A-Z]{3})(\d{1,4})$/.exec(a.callsign || '');
   if (m && a.airline && a.airline.iata) return a.airline.iata + String(Number(m[2]));
   if (a.reg && (!a.callsign || a.callsign === a.reg.replace(/-/g, ''))) return a.reg;
@@ -304,11 +323,12 @@ export class Feed {
       for (let i = 0; i < SOURCES.length && !ok; i += 1) {
         const src = SOURCES[(this.index + i) % SOURCES.length];
         try {
-          const list = src.parse(await getJson(src.url(cfg)));
+          const { data, via } = await getJsonVia(src.url(cfg), src.bridge ? 20000 : 8000);
+          const list = src.parse(data);
           this.index = (this.index + i) % SOURCES.length;
           this.raw = list;
           this.mode = 'live';
-          this.source = src.id;
+          this.source = src.bridge && via ? `${via}, köprü üzerinden` : src.id;
           this.lastLive = now;
           this.updated = now;
           ok = true;
@@ -333,6 +353,7 @@ export class Feed {
     for (const r of this.raw) {
       if (typeof r.lat !== 'number' || typeof r.lon !== 'number') continue;
       if (r.onGround && !r.callsign && !r.reg) continue; // unnamed ground traffic, mostly airport vehicles
+      if (r.type === 'GND' || r.type === 'TWR' || /^C[0-3]$/.test(r.category || '')) continue; // service vehicles, fixed transmitters
       const d = distKm(cfg.lat, cfg.lon, r.lat, r.lon);
       if (d > cfg.radiusKm) continue;
       const a = { ...r, distKm: d, bearing: bearing(cfg.lat, cfg.lon, r.lat, r.lon) };

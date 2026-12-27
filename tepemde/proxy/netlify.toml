@@ -1,0 +1,3 @@
+# Tepemde data bridge. Static placeholder page plus one edge function (netlify/edge-functions/api.ts).
+[build]
+  publish = "public"

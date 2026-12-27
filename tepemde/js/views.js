@@ -159,17 +159,85 @@ const radar = {
 
 // ---------- Split-flap ----------
 let flapPrev = {};
+const FLAP_CHARS = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-,.';
+
+// Tiles are drawn showing their previous character; runFlaps() then steps each changed tile
+// through the drum order (A, B, C ...) to its new character, one falling flap per step.
 function tiles(key, text, len, cls = '') {
-  const chars = Array.from(String(text).toLocaleUpperCase('tr-TR').padEnd(len, ' ')).slice(0, len);
+  const chars = Array.from(String(text).toUpperCase().padEnd(len, ' ')).slice(0, len);
   const prev = flapPrev[key] || [];
   flapPrev[key] = chars;
-  return `<span class="tiles ${cls}">${chars.map((c, i) => `<span class="tile${prev[i] !== c ? ' flip' : ''}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</span>`;
+  return `<span class="tiles ${cls}">${chars
+    .map((c, i) => {
+      const from = prev[i] ?? ' ';
+      const face = from === ' ' ? '' : esc(from);
+      return `<span class="tile" data-from="${esc(from)}" data-to="${esc(c)}"><span class="h top"><b>${face}</b></span><span class="h bot"><b>${face}</b></span></span>`;
+    })
+    .join('')}</span>`;
+}
+
+function flapSequence(from, to) {
+  const n = FLAP_CHARS.length;
+  const a = FLAP_CHARS.indexOf(from);
+  const b = FLAP_CHARS.indexOf(to);
+  if (a < 0 || b < 0) return [to];
+  const steps = Math.min((b - a + n) % n, 9);
+  const out = [];
+  for (let k = steps - 1; k >= 0; k -= 1) out.push(FLAP_CHARS[(b - k + n) % n]);
+  return out;
+}
+
+function flapStep(tile, current, seq, k) {
+  if (!tile.isConnected || k >= seq.length) return;
+  const next = seq[k];
+  const last = k === seq.length - 1;
+  const ms = last ? 260 : 115;
+  const glyph = (c) => (c === ' ' ? '' : c);
+  const leaf = (cls, c) => {
+    const el = document.createElement('span');
+    el.className = cls;
+    const b = document.createElement('b');
+    b.textContent = glyph(c);
+    el.appendChild(b);
+    return el;
+  };
+  tile.style.setProperty('--d', `${ms}ms`);
+  tile.classList.toggle('last', last);
+  tile.querySelector('.h.top b').textContent = glyph(next); // shows behind the falling upper leaf
+  const upper = leaf('f top', current);
+  const lower = leaf('f bot', next);
+  tile.append(upper, lower);
+  setTimeout(() => {
+    const bottom = tile.querySelector('.h.bot b');
+    if (bottom) bottom.textContent = glyph(next);
+    upper.remove();
+    lower.remove();
+    flapStep(tile, next, seq, k + 1);
+  }, ms);
+}
+
+function runFlaps(root) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const group of root.querySelectorAll('.tiles')) {
+    group.querySelectorAll('.tile').forEach((tile, i) => {
+      const { from, to } = tile.dataset;
+      if (from === to) return;
+      if (still) {
+        for (const b of tile.querySelectorAll('.h b')) b.textContent = to === ' ' ? '' : to;
+        return;
+      }
+      setTimeout(() => flapStep(tile, from, flapSequence(from, to), 0), 90 + i * 85);
+    });
+  }
 }
 
 const flap = {
   id: 'flap',
   name: 'Split-Flap',
-  shell: (ctx) => `${bar(`${up(ctx.cfg.label)} SEMALARI`)}<div class="f-body"></div>`,
+  shell: (ctx) => {
+    flapPrev = {}; // every visit starts with a full cascade from blank tiles
+    return `${bar(`${up(ctx.cfg.label)} SEMALARI`)}<div class="f-body"></div>`;
+  },
   update(root, st, ctx) {
     const a = st.primary;
     const body = root.querySelector('.f-body');
@@ -188,7 +256,7 @@ const flap = {
         <div>${tiles('o', o ? o.iata : '---', 3, 'xl')}<label>${esc(o ? o.city : 'Kalkış bilinmiyor')}</label></div>
         <div class="f-arrow">→</div>
         <div>${tiles('d', d ? d.iata : '---', 3, 'xl')}<label>${esc(d ? d.city : 'Varış bilinmiyor')}</label></div>
-        <div class="f-flight">${tiles('f', a.flight, 7, 'md')}<label>${icon(a)}${esc([airlineName(a), a.info.name, a.reg].filter(Boolean).join(' · '))}</label></div>
+        <div class="f-flight">${tiles('f', a.flight, 7, 'md')}<label>${icon(a)}${esc([airlineName(a), a.info.name].filter(Boolean).join(' · '))}</label></div>
       </div>
       <div class="f-plane">${planeFor(a)}</div>
       <div class="f-stats">
@@ -197,6 +265,7 @@ const flap = {
         <div>${tiles('dst', one.format(a.distKm).padStart(5, ' '), 5)}<label>km uzakta · ${compass(a.bearing)}</label></div>
       </div>`;
     body.innerHTML = html;
+    runFlaps(body);
   },
 };
 

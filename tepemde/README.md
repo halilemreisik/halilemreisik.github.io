@@ -29,12 +29,23 @@ Ekranın sağına ya da soluna dokunarak, kaydırarak ya da ok tuşlarıyla gör
 
 ## Veri
 
-- Konumlar: sırayla [adsb.lol](https://adsb.lol), [airplanes.live](https://airplanes.live), [adsb.fi](https://adsb.fi) ve [OpenSky Network](https://opensky-network.org). İlk yanıt veren kullanılır, 10 saniyede bir yenilenir. Hiçbirine ulaşılamazsa sayfa örnek trafiğe geçer ve dakikada bir yeniden dener.
+- Konumlar: [adsb.lol](https://adsb.lol), [airplanes.live](https://airplanes.live) ve [adsb.fi](https://adsb.fi). Sayfa bunlara önce veri köprüsü üzerinden ulaşır (aşağıda), köprü yanıt vermezse doğrudan dener; son yedek [OpenSky Network](https://opensky-network.org). Veri 10 saniyede bir yenilenir, sekme arka plandayken durur. Hiçbir kaynağa ulaşılamazsa sayfa örnek trafiğe geçer ve dakikada bir yeniden dener.
 - Rota ve uçak bilgisi: [adsbdb.com](https://www.adsbdb.com). Her uçuş bir kez sorulur ve tarayıcıda saklanır. Uçağın konumuyla bağdaşmayan rotalar gösterilmez.
 - Havayolu adları, renkleri ve simgeleri: [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) (MIT). Simgeler jsDelivr üzerinden yüklenir; logolar ilgili havayollarının tescilli markalarıdır.
 - Şehir arama: [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api).
 
 Bu servisler kişisel, ticari olmayan kullanım içindir.
+
+## Veri köprüsü
+
+Uçuş servisleri tarayıcıdan gelen doğrudan istekleri kabul etmediği için araya küçük bir sunucu konur: `proxy/` klasöründeki Netlify edge fonksiyonu. Aynı servisleri sunucu tarafında çağırır ve yanıtı sayfaya aktarır.
+
+- Adres: `https://tepemde-kopru.netlify.app/api`
+- `GET /api/point?lat=..&lon=..&nm=..`: bir noktanın çevresindeki uçaklar. Yanıt 8 saniye önbellekte tutulur; `x-tepemde-source` başlığı hangi servisin yanıt verdiğini söyler.
+- `GET /api/callsign/THY1913`: rota. `GET /api/aircraft/4bb146`: uçak kaydı. İkisi de uzun süre önbellekte tutulur.
+- Yalnızca bu sitenin ve yerel adreslerin sayfalarına tarayıcı erişimi verir.
+
+Köprü yalnızca web sürümü için gerekir. Raspberry Pi üzerinde çalışan sürüm servislere kendi bağlanır.
 
 ## Yerelde çalıştırma
 
@@ -54,3 +65,4 @@ Raspberry Pi üzerinde aynı klasör herhangi bir statik sunucuyla açılır ve 
 - `js/types.js`: uçak tipleri tablosu
 - `js/airlines.js`: havayolu tablosu (Soaring Symbols kataloğundan üretildi)
 - `js/demo.js`: örnek trafik
+- `proxy/`: veri köprüsü (Netlify projesi)

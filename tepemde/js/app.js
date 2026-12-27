@@ -124,7 +124,7 @@ const feed = new Feed(cfg, (snap) => {
 });
 let busy = false;
 async function refresh() {
-  if (busy) return;
+  if (busy || document.hidden) return; // no polling while the page is in a background tab
   busy = true;
   try {
     state = await feed.tick();
@@ -144,6 +144,9 @@ function armCycle() {
   if (cfg.cycle > 0) cycleTimer = setInterval(() => show(VIEWS[(VIEWS.indexOf(current) + 1) % VIEWS.length]), Math.max(8, cfg.cycle) * 1000);
 }
 setInterval(chrome, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh();
+});
 
 // ---------- input ----------
 $('#dots').addEventListener('click', (e) => {
