@@ -4,6 +4,8 @@ Bulunduğun yerin üstünden geçen uçakları canlı gösteren, tam ekran bir u
 
 Adres: https://halilemreisik.github.io/tepemde/
 
+Şimdilik örnek trafikle açılır: 22 uçaklık bir demo, internetten veri beklemez. Canlı veri altyapısı kodda hazır durur; ayarlardan "Demo trafik göster" işaretini kaldırmak ya da adrese `demo=0` eklemek canlı kaynakları açar.
+
 ## Görünümler
 
 - **Poster:** en yakın uçak, havayolu renklerinde çizim, rota, irtifa, hız, yön. Gökyüzü yerel saate göre gündüz, alacakaranlık ya da gece olur.
@@ -25,7 +27,7 @@ Ekranın sağına ya da soluna dokunarak, kaydırarak ya da ok tuşlarıyla gör
 | `r` | Yarıçap, km | `r=40` |
 | `gorunum` | `poster`, `radar`, `flap`, `tower`, `spotter` | `gorunum=radar` |
 | `dongu` | Görünümler arası otomatik geçiş, saniye | `dongu=45` |
-| `demo` | Canlı veri yerine örnek trafik | `demo=1` |
+| `demo` | `1`: örnek trafik (varsayılan). `0`: canlı veri | `demo=0` |
 | `pin` | Yer adını konum iğnesiyle, adres gibi gösterir | `pin=1` |
 | `cerceve` | Başka bir sayfanın içinde ekran olarak çalışır: kendi düğmelerini gizler, görünümü dış sayfadan alır | `cerceve=1` |
 

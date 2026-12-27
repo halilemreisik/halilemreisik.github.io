@@ -1,7 +1,7 @@
 // The five screens. Each view has a static shell and an update step that only touches what changed,
 // so running CSS animations are not restarted on every data refresh.
-import { planeSVG } from './plane.js';
-import { compass, sunElevation } from './geo.js';
+import { planeSVG } from './plane.js?v=6';
+import { compass, sunElevation } from './geo.js?v=6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const up = (s) => String(s || '').toLocaleUpperCase('tr-TR');

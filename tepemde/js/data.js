@@ -1,8 +1,8 @@
 // Data layer: live ADS-B positions from community APIs, route and aircraft lookups, demo fallback.
-import { AIRLINES } from './airlines.js';
-import { distKm, bearing, onRoute } from './geo.js';
-import { typeInfo } from './types.js';
-import { demoAircraft } from './demo.js';
+import { AIRLINES } from './airlines.js?v=6';
+import { distKm, bearing, onRoute } from './geo.js?v=6';
+import { typeInfo } from './types.js?v=6';
+import { demoAircraft } from './demo.js?v=6';
 
 const KT = 1.852; // knots -> km/h
 const FT = 0.3048; // feet -> m

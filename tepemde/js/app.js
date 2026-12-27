@@ -1,10 +1,12 @@
 // App shell: configuration, view switching, refresh loop and the settings sheet.
-import { Feed } from './data.js';
-import { VIEWS, summarize } from './views.js';
+import { Feed } from './data.js?v=6';
+import { VIEWS, summarize } from './views.js?v=6';
 
-const LS_CFG = 'tepemde.cfg.v1';
+const LS_CFG = 'tepemde.cfg.v2';
 const LS_SEEN = 'tepemde.seen.v1';
-const DEFAULTS = { lat: 47.3769, lon: 8.5417, label: 'Zürih', radiusKm: 40, view: 'poster', cycle: 0, demo: false, refresh: 10 };
+const DEFAULTS = { lat: 47.3769, lon: 8.5417, label: 'Zürih', radiusKm: 40, view: 'poster', cycle: 0, demo: true, refresh: 10 };
+// Live data is built in but off for now: sample traffic is the default. Untick "Demo" in the settings
+// or open the page with ?demo=0 to use the live sources (see data.js and proxy/).
 const $ = (sel, root = document) => root.querySelector(sel);
 
 function loadConfig() {
@@ -198,14 +200,23 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') closeSettings();
 });
 
-addEventListener('message', (e) => {
-  if (e.origin !== location.origin || !e.data || e.data.type !== 'tepemde:view') return;
-  const v = VIEWS.find((x) => x.id === e.data.view);
-  if (v && v !== current) {
+function goTo(id) {
+  const v = VIEWS.find((x) => x.id === id);
+  if (!v) return false;
+  if (v !== current) {
     show(v);
     armCycle();
+  } else {
+    tell();
   }
+  return true;
+}
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'tepemde:view') return;
+  goTo(e.data.view);
 });
+// Same-origin host pages can also call this directly.
+window.tepemde = { show: goTo, views: VIEWS.map((v) => v.id) };
 
 // ---------- settings ----------
 const sheet = $('#settings');

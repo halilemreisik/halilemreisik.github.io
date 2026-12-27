@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1c2623">
 <title>Air Berat Control</title>
 <meta property="og:title" content="Air Berat Control">
-<meta property="og:description" content="Tepemizden geçen uçaklar, canlı. Ahşap çerçevede beş farklı görünüm.">
+<meta property="og:description" content="Tepemizden geçen uçaklar, ahşap çerçevede beş farklı görünümle.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://halilemreisik.github.io/air-berat-control/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -101,7 +101,7 @@ h1 em{font-style:normal;color:var(--amber)}
 <body>
 <main>
   <header>
-    <p class="eyebrow"><i class="led" id="led"></i><span id="live">BAĞLANIYOR</span><span aria-hidden="true">·</span><span>CANLI UÇUŞ ÇERÇEVESİ</span></p>
+    <p class="eyebrow"><i class="led" id="led"></i><span id="live">BAĞLANIYOR</span><span aria-hidden="true">·</span><span>UÇUŞ ÇERÇEVESİ</span></p>
     <h1>AIR <em>BERAT</em> CONTROL</h1>
     <p class="where">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.4 7.5 13.5 7.5 13.5s7.5-8.1 7.5-13.5A7.5 7.5 0 0 0 12 1.5z" fill="#ff4d4f"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>
@@ -112,7 +112,7 @@ h1 em{font-style:normal;color:var(--amber)}
   <div class="frame">
     <i class="rail top"></i><i class="rail right"></i><i class="rail bottom"><b>AIR BERAT CONTROL</b></i><i class="rail left"></i>
     <div class="screen">
-      <iframe id="screen" title="Canlı uçuş ekranı" src="../tepemde/?lat=47.5040&amp;lon=8.7300&amp;ad=Theaterstra%C3%9Fe%2025B&amp;r=40&amp;pin=1&amp;cerceve=1&amp;gorunum=poster"></iframe>
+      <iframe id="screen" title="Canlı uçuş ekranı" src="../tepemde/?lat=47.5040&amp;lon=8.7300&amp;ad=Theaterstra%C3%9Fe%2025B&amp;r=40&amp;pin=1&amp;demo=1&amp;cerceve=1&amp;v=6&amp;gorunum=poster"></iframe>
     </div>
   </div>
 
@@ -129,7 +129,7 @@ h1 em{font-style:normal;color:var(--amber)}
     <div id="now"><p class="quiet">Gökyüzü dinleniyor…</p></div>
   </section>
 
-  <p class="foot"><span id="src">Veri bekleniyor.</span> <a href="../tepemde/?lat=47.5040&amp;lon=8.7300&amp;ad=Theaterstra%C3%9Fe%2025B&amp;r=40&amp;pin=1">Tam ekran aç</a></p>
+  <p class="foot"><span id="src">Veri bekleniyor.</span> <a href="../tepemde/?lat=47.5040&amp;lon=8.7300&amp;ad=Theaterstra%C3%9Fe%2025B&amp;r=40&amp;pin=1&amp;demo=1&amp;v=6">Tam ekran aç</a></p>
 </main>
 
 <script>
@@ -144,12 +144,34 @@ h1 em{font-style:normal;color:var(--amber)}
   };
   const press = (view) => keys.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.view === view)));
 
-  for (const k of keys) {
-    k.addEventListener('click', () => {
-      press(k.dataset.view);
-      screen.contentWindow.postMessage({ type: 'tepemde:view', view: k.dataset.view }, location.origin);
-    });
+  // Switching views: ask the screen directly, fall back to a message, and if the screen has not
+  // confirmed the change shortly after, reload it on the requested view.
+  const SRC = screen.getAttribute('src').replace(/&gorunum=[a-z]+/, '');
+  let want = null;
+  let fallback = null;
+  function go(view) {
+    press(view);
+    want = view;
+    const win = screen.contentWindow;
+    let asked = false;
+    try {
+      asked = !!(win.tepemde && win.tepemde.show(view));
+    } catch {
+      asked = false;
+    }
+    if (!asked) {
+      try {
+        win.postMessage({ type: 'tepemde:view', view }, location.origin);
+      } catch {
+        /* the reload below covers it */
+      }
+    }
+    clearTimeout(fallback);
+    fallback = setTimeout(() => {
+      if (want === view) screen.src = `${SRC}&gorunum=${view}`;
+    }, 900);
   }
+  for (const k of keys) k.addEventListener('click', () => go(k.dataset.view));
 
   let lastKey = '';
   function showNow(p) {
@@ -195,12 +217,16 @@ h1 em{font-style:normal;color:var(--amber)}
     if (e.origin !== location.origin || e.source !== screen.contentWindow) return;
     const d = e.data;
     if (!d || d.type !== 'tepemde:state') return;
-    press(d.view);
+    if (want && d.view === want) {
+      want = null;
+      clearTimeout(fallback);
+    }
+    if (!want) press(d.view);
     const live = d.mode === 'live';
     document.getElementById('led').className = 'led ' + (live ? 'live' : d.mode === 'demo' ? 'demo' : '');
     document.getElementById('live').textContent = live ? 'CANLI' : d.mode === 'demo' ? 'DEMO' : 'BAĞLANIYOR';
     document.getElementById('count').textContent = d.mode === 'init' ? '' : `· 40 km içinde ${d.count} uçak`;
-    document.getElementById('src').textContent = live ? `Veri: ${d.source}.` : d.mode === 'demo' ? 'Canlı veriye ulaşılamadı, örnek trafik gösteriliyor.' : 'Veri bekleniyor.';
+    document.getElementById('src').textContent = live ? `Veri: ${d.source}.` : d.mode === 'demo' ? 'Örnek trafik gösteriliyor, canlı veri şimdilik kapalı.' : 'Veri bekleniyor.';
     if (d.mode !== 'init') showNow(d.primary);
   });
 })();
